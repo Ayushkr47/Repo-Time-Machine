@@ -1,0 +1,505 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ------------------------------------------------------------------ *
+ * Tokens. Warm paper stock, iron-gall ink, one ember accent.
+ * ------------------------------------------------------------------ */
+:root {
+  --paper: #f6f2ea;
+  --paper-deep: #efe9dd;
+  --card: #fffdf8;
+  --ink: #15140f;
+  --graphite: #4e4a40;
+  --muted: #8a8377;
+  --rule: #ded6c6;
+  --halo: #ebe4d5;
+  --ember: #b4451f;
+  --pine: #2e4a3b;
+
+  /* Warm-tinted shadows. Neutral grey shadow is what makes a light UI look
+     synthetic; real paper casts brown. */
+  --lift-1: 0 1px 2px rgba(62, 46, 22, 0.06);
+  --lift-2: 0 2px 4px rgba(62, 46, 22, 0.05), 0 8px 18px rgba(62, 46, 22, 0.07);
+  --lift-3: 0 4px 8px rgba(62, 46, 22, 0.06), 0 22px 44px rgba(62, 46, 22, 0.11);
+  --lift-4: 0 8px 16px rgba(62, 46, 22, 0.07), 0 40px 80px rgba(62, 46, 22, 0.14);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.3, 0.42, 1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  /* clip, never hidden. `overflow-x: hidden` turns the element into a scroll
+     container, which breaks `position: sticky` inside it and desynchronises
+     the scroll offset from paint. `clip` contains the 3D deck's overhang
+     without creating a scrollport. */
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+/* Paper grain, fixed above the background and below the content. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.55;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22200%22%3E%3Cfilter id=%22n%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.85%22 numOctaves=%223%22/%3E%3C/filter%3E%3Crect width=%22200%22 height=%22200%22 filter=%22url(%23n)%22 opacity=%220.055%22/%3E%3C/svg%3E");
+}
+
+/* Vignette. Sits above the floor grid, below the content, so the middle of
+   the page reads as lit and the edges fall away. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 78% 68% at 50% 42%,
+    transparent 0%,
+    rgba(120, 100, 66, 0.05) 62%,
+    rgba(96, 78, 48, 0.11) 100%
+  );
+}
+
+::selection {
+  background: rgba(180, 69, 31, 0.16);
+}
+
+/* ------------------------------------------------------------------ *
+ * Typography
+ * ------------------------------------------------------------------ */
+.display-xl {
+  font-family: "Fraunces", Georgia, serif;
+  font-variation-settings: "opsz" 144, "WONK" 1;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 0.94;
+}
+
+.display {
+  font-family: "Fraunces", Georgia, serif;
+  font-variation-settings: "opsz" 96, "WONK" 1;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.numeral {
+  font-family: "Fraunces", Georgia, serif;
+  font-variation-settings: "opsz" 144, "WONK" 1;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.05em;
+}
+
+.micro {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.prose-lesson p {
+  font-size: 16.5px;
+  line-height: 1.68;
+  color: var(--graphite);
+}
+.prose-lesson p + p {
+  margin-top: 0.9em;
+}
+
+.rule-t {
+  border-top: 1px solid var(--rule);
+}
+.rule-b {
+  border-bottom: 1px solid var(--rule);
+}
+
+/* ------------------------------------------------------------------ *
+ * 3D stage primitives
+ * ------------------------------------------------------------------ */
+.scene {
+  perspective: 1400px;
+  perspective-origin: 50% 42%;
+}
+.scene-near {
+  perspective: 800px;
+}
+.p3d {
+  transform-style: preserve-3d;
+}
+.flat {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* The receding floor grid behind every screen. */
+.floor {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  perspective: 620px;
+  perspective-origin: 50% 30%;
+}
+.floor__plane {
+  position: absolute;
+  left: -60%;
+  right: -60%;
+  bottom: -46%;
+  height: 150%;
+  transform: rotateX(74deg);
+  transform-origin: 50% 100%;
+  background-image:
+    linear-gradient(to right, rgba(120, 104, 74, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(120, 104, 74, 0.22) 1px, transparent 1px);
+  background-size: 68px 68px;
+  mask-image: radial-gradient(ellipse 62% 74% at 50% 88%, #000 0%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse 62% 74% at 50% 88%, #000 0%, transparent 78%);
+  will-change: background-position;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--rule);
+  box-shadow: var(--lift-2);
+  transition:
+    transform 0.55s var(--ease-out),
+    box-shadow 0.55s var(--ease-out);
+}
+
+/* Sheet stock rather than a flat rectangle: a lit top edge, a warmer bottom
+   edge, and a faint gradient across the face so light has a direction. */
+.card--rich {
+  background:
+    linear-gradient(168deg, #fffefb 0%, #fffdf8 46%, #fbf7ee 100%);
+  border-color: #e2dacb;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(120, 100, 66, 0.07),
+    var(--lift-3);
+}
+
+/* A physical key: face plus a visible side wall, so pressing has depth. */
+.key3d {
+  position: relative;
+  transform-style: preserve-3d;
+  transition:
+    transform 0.32s var(--ease-spring),
+    box-shadow 0.32s var(--ease-out),
+    color 0.2s ease;
+  box-shadow:
+    0 1px 0 var(--rule),
+    0 3px 0 #e3dbca,
+    0 5px 10px rgba(62, 46, 22, 0.1);
+}
+.key3d:hover {
+  transform: translate3d(0, -2px, 8px);
+  box-shadow:
+    0 1px 0 var(--rule),
+    0 5px 0 #e3dbca,
+    0 10px 18px rgba(62, 46, 22, 0.13);
+}
+.key3d:active {
+  transform: translate3d(0, 2px, 0);
+  box-shadow:
+    0 1px 0 var(--rule),
+    0 1px 0 #e3dbca,
+    0 2px 5px rgba(62, 46, 22, 0.1);
+}
+.key3d--on,
+.key3d--on:hover {
+  box-shadow:
+    0 1px 0 rgba(180, 69, 31, 0.45),
+    0 4px 0 rgba(180, 69, 31, 0.24),
+    0 10px 20px rgba(180, 69, 31, 0.18);
+}
+
+/* The one saturated element on the page. Reserving the accent for a single
+   action is what keeps the rest of the palette calm. */
+.key3d--primary {
+  background: linear-gradient(180deg, #c15029 0%, #b4451f 100%);
+  border-color: #9c3a19 !important;
+  color: #fdf5f0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 1px 0 #8d3415,
+    0 4px 0 #7a2c11,
+    0 8px 18px rgba(140, 52, 21, 0.28);
+}
+.key3d--primary:hover {
+  transform: translate3d(0, -2px, 10px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 1px 0 #8d3415,
+    0 6px 0 #7a2c11,
+    0 14px 26px rgba(140, 52, 21, 0.32);
+}
+.key3d--primary:active {
+  transform: translate3d(0, 3px, 0);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 0 #8d3415,
+    0 1px 0 #7a2c11,
+    0 3px 8px rgba(140, 52, 21, 0.26);
+}
+.key3d--primary:disabled,
+.key3d--primary:disabled:hover {
+  background: var(--card);
+  border-color: var(--rule) !important;
+  color: var(--muted);
+  transform: none;
+  box-shadow:
+    0 1px 0 var(--rule),
+    0 3px 0 #e3dbca;
+}
+
+/* A recessed well, for inputs and diff panels. */
+.well {
+  background: linear-gradient(180deg, #f2ece0 0%, #f8f4ea 100%);
+  border: 1px solid var(--rule);
+  box-shadow:
+    inset 0 2px 5px rgba(62, 46, 22, 0.09),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.7);
+}
+
+/* ------------------------------------------------------------------ *
+ * Scroll reveal — sections swing in out of depth
+ * ------------------------------------------------------------------ */
+.reveal {
+  opacity: 0;
+  transform: perspective(1300px) translate3d(0, 48px, -230px) rotateX(11deg)
+    rotateY(-7deg);
+  transition:
+    opacity 0.85s var(--ease-out),
+    transform 1s var(--ease-out);
+}
+.reveal.in {
+  opacity: 1;
+  transform: perspective(1300px) translate3d(0, 0, 0) rotateX(0) rotateY(0);
+}
+
+/* ------------------------------------------------------------------ *
+ * Tab deck — panels arrive through 3D space
+ * ------------------------------------------------------------------ */
+.deck {
+  perspective: 1500px;
+  perspective-origin: 50% 40%;
+}
+/* Same split as the hero deck: the wrapper animates, the panel inside carries
+   the live pointer tilt. Sharing one transform property would let the
+   animation's `both` fill mode pin the panel and kill the tilt for good. */
+.deck__anim {
+  transform-style: preserve-3d;
+  animation: panel-in 0.6s var(--ease-out) both;
+}
+.deck__panel {
+  transform-style: preserve-3d;
+  transition: transform 0.4s var(--ease-out);
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0, -280px) rotateY(var(--from-y, 26deg)) rotateX(5deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotateY(0) rotateX(0);
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Coverflow filmstrip
+ * ------------------------------------------------------------------ */
+.flow {
+  perspective: 1100px;
+}
+.flow__item {
+  transform-style: preserve-3d;
+  transition:
+    transform 0.55s var(--ease-out),
+    opacity 0.45s var(--ease-out),
+    box-shadow 0.45s var(--ease-out);
+  will-change: transform;
+}
+
+/* ------------------------------------------------------------------ *
+ * Landing hero deck
+ *
+ * Two nested elements on purpose. A CSS animation outranks an inline style
+ * for the same property, so a card cannot carry its position as an inline
+ * transform AND animate transform — the animation wins and every card
+ * collapses onto the same spot. The slot holds the position, the float holds
+ * the motion, and the two compose through preserve-3d.
+ * ------------------------------------------------------------------ */
+.herodeck {
+  transform-style: preserve-3d;
+  transition: transform 0.4s var(--ease-out);
+}
+.herodeck__slot {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.85s var(--ease-out);
+}
+.herodeck__float {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: drift 11s ease-in-out infinite;
+}
+
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotateY(0deg);
+  }
+  50% {
+    transform: translate3d(0, -7px, 16px) rotateY(2deg);
+  }
+}
+
+/* Soft contact shadow on the floor beneath the deck. */
+.contact {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(62, 46, 22, 0.2) 0%,
+    rgba(62, 46, 22, 0.08) 42%,
+    transparent 72%
+  );
+  filter: blur(9px);
+  transform: rotateX(78deg);
+  pointer-events: none;
+}
+
+/* Loading cube */
+.cube {
+  position: relative;
+  transform-style: preserve-3d;
+  animation: cube-spin 8s cubic-bezier(0.76, 0, 0.24, 1) infinite;
+}
+@keyframes cube-spin {
+  0% {
+    transform: rotateX(-16deg) rotateY(0deg);
+  }
+  25% {
+    transform: rotateX(-16deg) rotateY(-90deg);
+  }
+  50% {
+    transform: rotateX(-16deg) rotateY(-180deg);
+  }
+  75% {
+    transform: rotateX(-16deg) rotateY(-270deg);
+  }
+  100% {
+    transform: rotateX(-16deg) rotateY(-360deg);
+  }
+}
+.cube__face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  box-shadow: var(--lift-2);
+  backface-visibility: hidden;
+}
+
+/* Diff lines stagger in with a little depth. */
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-12px, 0, -34px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.diffline {
+  animation: line-in 0.4s var(--ease-out) both;
+}
+
+/* Rail notches push toward the reader when active. */
+.notch {
+  transition:
+    transform 0.45s var(--ease-spring),
+    color 0.3s ease,
+    opacity 0.3s ease;
+  transform-style: preserve-3d;
+}
+.notch:hover {
+  transform: translate3d(4px, 0, 22px);
+}
+.notch--on {
+  transform: translate3d(6px, 0, 34px);
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, -40px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.fade-up {
+  animation: fade-up 0.7s var(--ease-out) both;
+}
+
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+::-webkit-scrollbar-track {
+  background: var(--paper-deep);
+}
+::-webkit-scrollbar-thumb {
+  background: #cfc5b0;
+  border: 3px solid var(--paper-deep);
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #b9ad94;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+}
