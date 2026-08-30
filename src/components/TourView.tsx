@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from "react";
 import type { Tour } from "../../shared/types";
 import { compactNumber, formatDate } from "../lib/format";
+import type { Mode } from "../lib/api";
 import { useActiveSection, usePointerTilt, useScrolledPast } from "../hooks/use3d";
 import Coverflow from "./Coverflow";
 import MilestoneSection from "./MilestoneSection";
@@ -8,11 +9,12 @@ import Rail from "./Rail";
 
 interface Props {
   tour: Tour;
+  mode: Mode;
   onHome: () => void;
   onRebuild: () => void;
 }
 
-export default function TourView({ tour, onHome, onRebuild }: Props) {
+export default function TourView({ tour, mode, onHome, onRebuild }: Props) {
   const { repo, milestones } = tour;
   const [active] = useActiveSection(milestones.length);
   const condensed = useScrolledPast(260);
@@ -129,12 +131,14 @@ export default function TourView({ tour, onHome, onRebuild }: Props) {
             >
               github ↗
             </a>
-            <button
-              onClick={onRebuild}
-              className="transition-colors hover:text-[var(--ember)]"
-            >
-              rebuild ↻
-            </button>
+            {mode === "live" && (
+              <button
+                onClick={onRebuild}
+                className="transition-colors hover:text-[var(--ember)]"
+              >
+                rebuild ↻
+              </button>
+            )}
           </div>
         </section>
 

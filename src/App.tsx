@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Tour } from "../shared/types";
-import { buildTour } from "./lib/api";
+import { buildTour, detectMode, type Mode } from "./lib/api";
 import Building from "./components/Building";
 import Floor from "./components/Floor";
 import Landing from "./components/Landing";
@@ -20,7 +20,13 @@ interface Stage {
 export default function App() {
   const [screen, setScreen] = useState<Screen>({ name: "landing" });
   const [stages, setStages] = useState<Stage[]>([]);
+  // Null until probed, so nothing renders a mode-dependent message too early.
+  const [mode, setMode] = useState<Mode | null>(null);
   const abort = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    void detectMode().then(setMode);
+  }, []);
 
   const start = useCallback((repo: string, refresh = false) => {
     abort.current?.();
@@ -49,8 +55,9 @@ export default function App() {
           setScreen({ name: "landing", error: { message, hint } }),
       },
       refresh,
+      mode ?? "live",
     );
-  }, []);
+  }, [mode]);
 
   useEffect(() => () => abort.current?.(), []);
 
@@ -65,7 +72,11 @@ export default function App() {
       <Floor />
 
       {screen.name === "landing" && (
-        <Landing onStart={(repo) => start(repo)} initialError={screen.error} />
+        <Landing
+          onStart={(repo) => start(repo)}
+          initialError={screen.error}
+          mode={mode}
+        />
       )}
 
       {screen.name === "building" && (
@@ -75,6 +86,7 @@ export default function App() {
       {screen.name === "tour" && (
         <TourView
           tour={screen.tour}
+          mode={mode ?? "live"}
           onHome={home}
           onRebuild={() =>
             start(`${screen.tour.repo.owner}/${screen.tour.repo.name}`, true)

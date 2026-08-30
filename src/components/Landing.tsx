@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { fetchCached, type CachedRepo } from "../lib/api";
+import { fetchCached, type CachedRepo, type Mode } from "../lib/api";
 import { usePointerTilt } from "../hooks/use3d";
 
 const SUGGESTIONS = [
@@ -161,15 +161,19 @@ function HeroDeck() {
 interface Props {
   onStart: (repo: string) => void;
   initialError?: { message: string; hint?: string } | null;
+  /** Null while the backend probe is still in flight. */
+  mode: Mode | null;
 }
 
-export default function Landing({ onStart, initialError }: Props) {
+export default function Landing({ onStart, initialError, mode }: Props) {
   const [value, setValue] = useState("");
   const [cached, setCached] = useState<CachedRepo[]>([]);
+  const isStatic = mode === "static";
 
   useEffect(() => {
-    void fetchCached().then(setCached);
-  }, []);
+    if (!mode) return;
+    void fetchCached(mode).then(setCached);
+  }, [mode]);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -185,14 +189,9 @@ export default function Landing({ onStart, initialError }: Props) {
           </span>
           <span className="micro hidden sm:inline">v0.1</span>
         </div>
-        <a
-          className="micro transition-colors hover:text-[var(--ember)]"
-          href="https://docs.github.com/en/rest"
-          target="_blank"
-          rel="noreferrer"
-        >
-          public repos only
-        </a>
+        <span className="micro">
+          {isStatic ? "static demo" : "public repos only"}
+        </span>
       </header>
 
       <div className="mt-16 grid items-center gap-10 lg:mt-24 lg:grid-cols-[1.05fr_0.95fr] lg:gap-6">
@@ -261,6 +260,15 @@ export default function Landing({ onStart, initialError }: Props) {
             </div>
           </form>
 
+          {isStatic && (
+            <p className="mt-4 max-w-[520px] text-[13.5px] leading-relaxed text-[var(--muted)]">
+              This deployment is a static demo: the tours below were built
+              ahead of time and ship as JSON, so there are no API keys and
+              nothing to rate-limit. Clone the repo and run it locally to point
+              it at any public repository.
+            </p>
+          )}
+
           {initialError && (
             <div className="mt-6 max-w-[520px] border-l-2 border-[var(--ember)] pl-4">
               <p className="text-[14px] font-medium text-ink">
@@ -275,20 +283,28 @@ export default function Landing({ onStart, initialError }: Props) {
           )}
 
           <div className="mt-10">
-            <p className="micro mb-4">Start here</p>
+            <p className="micro mb-4">
+              {isStatic ? "Pre-built tours" : "Start here"}
+            </p>
             <div className="flex flex-wrap gap-2">
               {[
                 // Cached tours load instantly, so they lead.
                 ...cached.map((c) => ({
                   slug: `${c.owner}/${c.name}`,
-                  note: "cached — opens instantly",
+                  note: isStatic ? "ready to read" : "cached — opens instantly",
                 })),
-                ...SUGGESTIONS.filter(
-                  (s) =>
-                    !cached.some(
-                      (c) => `${c.owner}/${c.name}`.toLowerCase() === s.slug.toLowerCase(),
-                    ),
-                ),
+                // A static deploy can only serve what was baked in, so don't
+                // advertise repositories it cannot build.
+                ...(isStatic
+                  ? []
+                  : SUGGESTIONS.filter(
+                      (s) =>
+                        !cached.some(
+                          (c) =>
+                            `${c.owner}/${c.name}`.toLowerCase() ===
+                            s.slug.toLowerCase(),
+                        ),
+                    )),
               ].map((s) => (
                 <button
                   key={s.slug}
